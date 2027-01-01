@@ -266,8 +266,14 @@ Everything else goes in `.env`, copied from `.env.example`, which documents
 each option. Only `KYBASE_SECRET` and `POSTGRES_PASSWORD` are required;
 `KYBASE_PORT` changes the host port, `KYBASE_BIND=0.0.0.0` opens it to other
 devices on your network (by default only this machine can connect),
-`KYBASE_PUBLIC_URL` sets the address behind your HTTPS proxy, and
-`KYBASE_TAG` pins a version (e.g. `1.4`) instead of tracking `latest`.
+`KYBASE_PUBLIC_URL` sets the public HTTP(S) origin, and `KYBASE_TAG` pins a
+version (e.g. `1.4`) instead of tracking `latest`.
+
+Opening a note in the web UI adds `?note=<uuid>` to the address bar. With
+`KYBASE_PUBLIC_URL` set, MCP note responses include the same link as an
+absolute `url`, such as `https://kybase.example.com/?note=<uuid>`. These links
+open notes after sign-in and stay stable across renames and moves. An unset
+origin omits the `url` field from MCP replies.
 
 **Embedding provider.** Open Settings in the web UI, pick a provider
 (Ollama, Google or OpenAI), choose a model, add an API key if it needs one,

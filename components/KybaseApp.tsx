@@ -11,6 +11,7 @@ import RightPanel, { type HistoryPick, type RightPanelMode } from './RightPanel'
 import { useNotes } from '@/lib/useNotes';
 import { useBacklinks, useGraphLinks, useNoteSearch } from '@/lib/useNoteQueries';
 import { apiFetch } from '@/lib/api-client';
+import { NOTE_QUERY_PARAM } from '@/lib/note-url';
 
 const FOCUS_KEY = 'kybase_focus_folder';
 
@@ -18,7 +19,7 @@ const FOCUS_KEY = 'kybase_focus_folder';
 // share page). Notes/folders data + CRUD live in lib/useNotes.ts.
 
 // ─── Main App ─────────────────────────────────────────────────────────────────
-export default function KybaseApp() {
+export default function KybaseApp({ initialNoteId }: { initialNoteId?: string }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [aiQuery, setAiQuery]         = useState('');
   const [aiResults, setAiResults]     = useState<SearchHit[] | null>(null);
@@ -129,8 +130,21 @@ export default function KybaseApp() {
     reindexingNoteId, reindexNote,
     refreshNote, revertNote, loadText, reloadNotes,
     pdfImporting, importPdfFile,
-  } = useNotes({ onNoteOpened, onMoveDone, onRenameDone, onTagInputConsumed, restoreFocus });
+  } = useNotes({ onNoteOpened, onMoveDone, onRenameDone, onTagInputConsumed, restoreFocus }, initialNoteId);
   const [overwriting, setOverwriting] = useState(false);
+
+  const previousNoteId = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = previousNoteId.current;
+    previousNoteId.current = activeNoteId;
+    // Leave an unresolved deep link visible until the user opens another note.
+    if (!activeNoteId && !previous) return;
+
+    const url = new URL(window.location.href);
+    if (activeNoteId) url.searchParams.set(NOTE_QUERY_PARAM, activeNoteId);
+    else url.searchParams.delete(NOTE_QUERY_PARAM);
+    if (url.href !== window.location.href) window.history.replaceState(null, '', url);
+  }, [activeNoteId]);
 
   // Scroll sidebar to active note after folders have expanded
   useEffect(() => {
@@ -460,7 +474,7 @@ export default function KybaseApp() {
                   <circle cx="18.5" cy="18" r="2.5" />
                   <path d="M10.9 7.7 6.7 15.8M13.1 7.7l4.2 8.1M8 18h8" strokeLinecap="round" />
                 </svg>
-                <span className="empty-state-text">Select or create a note</span>
+                <span className="empty-state-text">{initialNoteId ? 'Note not found' : 'Select or create a note'}</span>
               </div>
             </div>
           )}

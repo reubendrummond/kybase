@@ -5,7 +5,7 @@ import { backlinksTo, neighborsOf } from '../note-links';
 import { buildGraph } from '../graph-data';
 import { indexedForm } from '../graph';
 import { folderPathMap } from '../folders';
-import { uuid, findNoteByTitle, withSchemaRule, ID_OR_TITLE, withFolderPath } from './shared';
+import { uuid, findNoteByTitle, withSchemaRule, ID_OR_TITLE, withNoteDetails, noteUrlFields, NOTE_URL_DESCRIPTION } from './shared';
 
 export function registerGraphTools(server: McpServer): void {
   // ── get_backlinks ────────────────────────────────────────────────────────
@@ -16,7 +16,7 @@ export function registerGraphTools(server: McpServer): void {
     'Notes that link to this one via [[Title]] wikilinks, by id or title. Each comes back as ' +
     'id/title/folder_path plus a snippet around the link; include_content:true returns their full ' +
     'text instead, which is expensive when many notes link here — prefer get_note on the ids you ' +
-    'actually want. offset and limit count notes, not characters.',
+    'actually want. offset and limit count notes, not characters.' + NOTE_URL_DESCRIPTION,
       inputSchema: withSchemaRule({
       id:              uuid().optional()
         .describe('UUID of the note whose incoming links you want'),
@@ -64,7 +64,7 @@ export function registerGraphTools(server: McpServer): void {
       const results = pageIds.flatMap((nid) => {
         const n = byId.get(nid);
         if (!n) return [];
-        const base = withFolderPath({ id: n.id, title: n.title, folder_id: n.folder_id }, paths);
+        const base = withNoteDetails({ id: n.id, title: n.title, folder_id: n.folder_id }, paths);
         return [include_content
           ? { ...base, content: n.content }
           : { ...base, snippet: firstPerNote.get(nid) ?? '' }];
@@ -97,7 +97,7 @@ export function registerGraphTools(server: McpServer): void {
     'that reaches it.\n\n' +
     'These are links people wrote, not similarity: a note on the same subject that nobody linked is ' +
     'not here, and an empty result is a fact about the writing rather than about the topic. Rows ' +
-    'carry the title, which is what get_note, get_backlinks and this tool all take.',
+    'carry the title, which is what get_note, get_backlinks and this tool all take.' + NOTE_URL_DESCRIPTION,
       inputSchema: withSchemaRule({
       id:    uuid().optional()
         .describe('UUID of the note whose surroundings you want'),
@@ -128,7 +128,7 @@ export function registerGraphTools(server: McpServer): void {
           type: 'text' as const,
           text: JSON.stringify({
             neighbors: page.map((n) => ({
-              title: n.title, depth: n.depth,
+              title: n.title, depth: n.depth, ...noteUrlFields(n.id),
               // Only ever shipped when true — "false" on both flags is the
               // ordinary state at depth 2 and says nothing worth the bytes.
               ...(n.links_out ? { links_out: true } : {}),

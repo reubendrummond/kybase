@@ -4,7 +4,7 @@ import { queryOne } from '../db';
 import { searchWithDiagnostics, searchInNote, attachOtherSections, SearchUnavailableError, type SearchResult, type HybridSearchResult, type SearchDiagnostics } from '../search';
 import { getSemanticProfile } from '../embeddings';
 import { folderIdFromPath } from '../folders';
-import { uuid, QUERY_REQUIRED, morePage } from './shared';
+import { uuid, QUERY_REQUIRED, morePage, noteUrlFields, NOTE_URL_DESCRIPTION } from './shared';
 
 export function registerSearchTools(server: McpServer): void {
   // Display rounding only: ratios get 2 decimals, raw scores (ts_rank, cosine,
@@ -19,6 +19,7 @@ export function registerSearchTools(server: McpServer): void {
     const out: Record<string, unknown> = {
       id: r.id,
       title: r.title,
+      ...noteUrlFields(r.id),
       excerpt: r.excerpt,
       tags: r.tags,
       relevance: round2(r.relevance),
@@ -92,7 +93,7 @@ export function registerSearchTools(server: McpServer): void {
     // lives in the server instructions. Algorithm internals — rank fusion, the
     // cross-encoder, how coverage is derived — are not here at all: they change
     // no decision a caller makes, and this text is re-sent on every request.
-    'Search notes: hybrid (keyword + meaning) by default. Returns ranked excerpts, not whole notes.\n\n' +
+    'Search notes: hybrid (keyword + meaning) by default. Returns ranked excerpts.' + NOTE_URL_DESCRIPTION + '\n\n' +
     '- Use type="text" for an exact identifier, filename, code symbol or quoted phrase; "hybrid" ' +
     'for questions and topics.\n' +
     '- READ THE SECTION, NOT THE NOTE. A hit\'s `section` is the heading its excerpt came from — ' +
