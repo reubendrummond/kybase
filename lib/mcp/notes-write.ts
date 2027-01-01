@@ -7,7 +7,7 @@ import { updateNote, type NoteUpdate } from '../notes';
 import { extractHeadings } from '../markdown';
 import { MAX_NOTE_CONTENT_CHARS, stripNulBytes } from '../types';
 import { folderPathMap, folderIdFromPath } from '../folders';
-import { uuid, findNoteByTitle, withSchemaRule, withFolderPath, unresolvedWikilinksIn } from './shared';
+import { uuid, findNoteByTitle, withSchemaRule, withNoteDetails, noteUrlFields, NOTE_URL_DESCRIPTION, unresolvedWikilinksIn } from './shared';
 import { resolveInsertOffset, insertAddition, countOccurrences, truncateForError, type AppendAt, type NoteEdit } from './text-edit';
 
 export function registerNoteWriteTools(server: McpServer, actor: () => string): void {
@@ -18,7 +18,7 @@ export function registerNoteWriteTools(server: McpServer, actor: () => string): 
     'create_note',
     'Create a new note. Embedding is generated automatically in the background. ' +
     'The server instructions\' wikilink and tag rules apply: search_notes for the topic first and ' +
-    'link the related notes it finds, and call list_tags before coining a new tag.',
+    'link the related notes it finds, and call list_tags before coining a new tag.' + NOTE_URL_DESCRIPTION,
     {
       title:       z.string().trim().min(1).max(500)
         .describe('Unique across live notes, case-insensitively; a clash is refused rather than merged. This is the string other notes link to as [[Title]]'),
@@ -69,7 +69,7 @@ export function registerNoteWriteTools(server: McpServer, actor: () => string): 
       indexNoteAsync(note.id, title, content);
 
       const unresolved_links = await unresolvedWikilinksIn(content, title);
-      return { content: [{ type: 'text' as const, text: JSON.stringify({ ...withFolderPath(note, paths), ...(unresolved_links.length ? { unresolved_links } : {}) }) }] };
+      return { content: [{ type: 'text' as const, text: JSON.stringify({ ...withNoteDetails(note, paths), ...(unresolved_links.length ? { unresolved_links } : {}) }) }] };
     }
   );
 
@@ -84,7 +84,7 @@ export function registerNoteWriteTools(server: McpServer, actor: () => string): 
     'The server instructions\' wikilink and tag rules apply when substantially rewriting — ' +
     'in particular, call list_tags before coining a new tag. ' +
     'Pass expected_updated_at (the updated_at you read) to be refused instead of overwriting a ' +
-    'change made in between.',
+    'change made in between.' + NOTE_URL_DESCRIPTION,
     {
       id:        uuid()
         .describe('The note\'s UUID. Live notes only; a note in the trash has to be restored before it can be edited'),
@@ -153,7 +153,7 @@ export function registerNoteWriteTools(server: McpServer, actor: () => string): 
       // body is not this write's doing, and reporting its old breakage every
       // time would train the reader to ignore the field.
       const unresolved_links = content !== undefined ? await unresolvedWikilinksIn(content, result.newTitle) : [];
-      return { content: [{ type: 'text' as const, text: JSON.stringify({ ...withFolderPath(result.note, paths), ...(unresolved_links.length ? { unresolved_links } : {}) }) }] };
+      return { content: [{ type: 'text' as const, text: JSON.stringify({ ...withNoteDetails(result.note, paths), ...(unresolved_links.length ? { unresolved_links } : {}) }) }] };
     }
   );
 
@@ -164,7 +164,7 @@ export function registerNoteWriteTools(server: McpServer, actor: () => string): 
     'and running lists. A blank line separates your text from what was there. The note is locked ' +
     'for the read-modify-write, so two sessions appending at the same moment keep both additions ' +
     'instead of the later one overwriting the earlier. Re-embeds in the background like any ' +
-    'content change.',
+    'content change.' + NOTE_URL_DESCRIPTION,
     {
       id:      uuid().optional().describe('The note\'s UUID. Alternative to title'),
       title:   z.string().optional().describe('Alternative to id; resolved like get_note'),
@@ -230,7 +230,7 @@ export function registerNoteWriteTools(server: McpServer, actor: () => string): 
       return {
         content: [{
           type: 'text' as const,
-          text: JSON.stringify({ ...note, appended_chars: addition.length, content_total_length: next.length, ...(unresolved_links.length ? { unresolved_links } : {}) }),
+          text: JSON.stringify({ ...note, ...noteUrlFields(note.id), appended_chars: addition.length, content_total_length: next.length, ...(unresolved_links.length ? { unresolved_links } : {}) }),
         }],
       };
     }
@@ -255,7 +255,7 @@ export function registerNoteWriteTools(server: McpServer, actor: () => string): 
     'Edits apply in order, and each `find` is matched against the note as the edits before it ' +
     'already changed it — an earlier edit can create the text a later one needs, or destroy it, so ' +
     'sequence them. If any step\'s count is wrong the whole batch is refused and the note is left ' +
-    'untouched, and the error names the failing index.',
+    'untouched, and the error names the failing index.' + NOTE_URL_DESCRIPTION,
       // Two independent requirements, so allOf rather than one anyOf: a call
       // has to name a note AND carry at least one edit. Nine optional fields
       // with no rule at all made the empty call schema-valid, and the server
@@ -389,7 +389,7 @@ export function registerNoteWriteTools(server: McpServer, actor: () => string): 
       return {
         content: [{
           type: 'text' as const,
-          text: JSON.stringify({ ...note, replaced_count, results, content_length: next.length, ...(unresolved_links.length ? { unresolved_links } : {}) }),
+          text: JSON.stringify({ ...note, ...noteUrlFields(note.id), replaced_count, results, content_length: next.length, ...(unresolved_links.length ? { unresolved_links } : {}) }),
         }],
       };
     }

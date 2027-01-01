@@ -42,7 +42,7 @@ export type UseNotesCallbacks = {
 /** How revertNote ended; 'unsaved' means pending typing could not be saved first. */
 export type RevertResult = 'restored' | 'unsaved' | 'conflict' | 'title_taken' | 'failed';
 
-export function useNotes(cb: UseNotesCallbacks) {
+export function useNotes(cb: UseNotesCallbacks, initialNoteId?: string) {
   const [notes, setNotes]             = useState<ListedNote[]>([]);
   const [folders, setFolders]         = useState<Folder[]>([]);
   const [loading, setLoading]         = useState(true);
@@ -158,13 +158,13 @@ export function useNotes(cb: UseNotesCallbacks) {
       setNotes(notesData.map(n => ({ ...n, content: null })));
       setFolders(foldersData);
       restoreFocus(foldersData);
-      if (notesData.length > 0) {
-        const first = notesData[0];
-        openNote(first.id);
-        expandAncestors(first.folder_id, foldersData);
+      const initialNote = initialNoteId ? notesData.find(n => n.id === initialNoteId) : notesData[0];
+      if (initialNote) {
+        openNote(initialNote.id);
+        expandAncestors(initialNote.folder_id, foldersData);
       }
     }).finally(() => setLoading(false));
-  }, [expandAncestors, restoreFocus, openNote]);
+  }, [expandAncestors, restoreFocus, openNote, initialNoteId]);
 
   /**
    * Shared PATCH path for the three call sites that write {title, content}:

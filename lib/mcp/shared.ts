@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { query, queryOne } from '../db';
+import { noteUrl } from '../note-url';
 import { escapeLike } from '../sql';
 import { extractAllWikilinks } from '../wikilinks';
 
@@ -121,11 +122,18 @@ export function withSchemaRule<T extends z.ZodRawShape>(shape: T, rule: Record<s
 /** Addressed by either field, never neither — get_note and everything shaped like it. */
 export const ID_OR_TITLE = { anyOf: [{ required: ['id'] }, { required: ['title'] }] };
 
-export function withFolderPath<T extends { folder_id: string | null }>(
+export const NOTE_URL_DESCRIPTION = ' Notes include a browser `url` when `KYBASE_PUBLIC_URL` is configured.';
+
+export function noteUrlFields(id: string): { url?: string } {
+  const url = noteUrl(id);
+  return url ? { url } : {};
+}
+
+export function withNoteDetails<T extends { id: string; folder_id: string | null }>(
   row: T,
   paths: Map<string, string>
-): T & { folder_path: string | null } {
-  return { ...row, folder_path: row.folder_id ? paths.get(row.folder_id) ?? null : null };
+): T & { folder_path: string | null; url?: string } {
+  return { ...row, folder_path: row.folder_id ? paths.get(row.folder_id) ?? null : null, ...noteUrlFields(row.id) };
 }
 
 /**

@@ -18,7 +18,7 @@ const FOCUS_KEY = 'kybase_focus_folder';
 // share page). Notes/folders data + CRUD live in lib/useNotes.ts.
 
 // ─── Main App ─────────────────────────────────────────────────────────────────
-export default function KybaseApp() {
+export default function KybaseApp({ initialNoteId }: { initialNoteId?: string }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [aiQuery, setAiQuery]         = useState('');
   const [aiResults, setAiResults]     = useState<SearchHit[] | null>(null);
@@ -129,7 +129,7 @@ export default function KybaseApp() {
     reindexingNoteId, reindexNote,
     refreshNote, revertNote, loadText, reloadNotes,
     pdfImporting, importPdfFile,
-  } = useNotes({ onNoteOpened, onMoveDone, onRenameDone, onTagInputConsumed, restoreFocus });
+  } = useNotes({ onNoteOpened, onMoveDone, onRenameDone, onTagInputConsumed, restoreFocus }, initialNoteId);
   const [overwriting, setOverwriting] = useState(false);
 
   // Scroll sidebar to active note after folders have expanded
@@ -460,7 +460,7 @@ export default function KybaseApp() {
                   <circle cx="18.5" cy="18" r="2.5" />
                   <path d="M10.9 7.7 6.7 15.8M13.1 7.7l4.2 8.1M8 18h8" strokeLinecap="round" />
                 </svg>
-                <span className="empty-state-text">Select or create a note</span>
+                <span className="empty-state-text">{initialNoteId ? 'Note not found' : 'Select or create a note'}</span>
               </div>
             </div>
           )}

@@ -24,6 +24,7 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run lint -- --max-warnings 0
+      - run: npx tsx --test lib/note-url.test.ts
       - run: npm run build
         env:
           # Build-time placeholders — real secrets are injected at runtime
@@ -47,6 +48,7 @@ jobs:
           secret=$(openssl rand -hex 32)
           {
             echo "KYBASE_SECRET=$secret"
+            echo "KYBASE_PUBLIC_URL=http://localhost:3000/"
             echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
             # Smaller/faster pull than the embeddinggemma default — this job
             # only needs to prove the round-trip works, not embedding quality.
@@ -72,6 +74,8 @@ jobs:
       - name: Run smoke test
         # KYBASE_SECRET is already in the job environment via $GITHUB_ENV above.
         run: npm run smoke-test
+        env:
+          KYBASE_PUBLIC_URL: http://localhost:3000/
       - name: Dump logs on failure
         if: failure()
         run: docker compose logs

@@ -5,7 +5,7 @@ import { escapeLike } from '../sql';
 import { extractAllWikilinks } from '../wikilinks';
 import { extractHeadings } from '../markdown';
 import { folderPathMap, folderIdFromPath } from '../folders';
-import { uuid, findNoteByTitle, DEFAULT_CONTENT_LIMIT, LINKED_NOTE_CONTENT_LIMIT, morePage, withSchemaRule, ID_OR_TITLE, withFolderPath } from './shared';
+import { uuid, findNoteByTitle, DEFAULT_CONTENT_LIMIT, LINKED_NOTE_CONTENT_LIMIT, morePage, withSchemaRule, ID_OR_TITLE, withNoteDetails, noteUrlFields, NOTE_URL_DESCRIPTION } from './shared';
 import { sectionRange, sectionNotResolved, windowContent } from './text-edit';
 
 export function registerNoteReadTools(server: McpServer): void {
@@ -17,7 +17,7 @@ export function registerNoteReadTools(server: McpServer): void {
     'created_* is when a note was made, updated_* when its own text last changed — a rename ' +
     'elsewhere rewriting a [[link]] inside it does not count as an edit here. Each row carries ' +
     'content_length, so you can tell a long note from a short one before spending a get_note call. ' +
-    'With trashed:true the other filters are ignored.',
+    'With trashed:true the other filters are ignored.' + NOTE_URL_DESCRIPTION,
     {
       folder_id: uuid().optional().describe('Filter by folder UUID — that folder itself, not its subfolders'),
       folder_path: z.string().optional()
@@ -48,7 +48,10 @@ export function registerNoteReadTools(server: McpServer): void {
         return {
           content: [{
             type: 'text' as const,
-            text: JSON.stringify({ notes: rows.slice(0, limit), ...morePage(rows.length > limit, limit, offset) }),
+            text: JSON.stringify({
+              notes: rows.slice(0, limit).map((n) => ({ ...n, ...noteUrlFields(n.id) })),
+              ...morePage(rows.length > limit, limit, offset),
+            }),
           }],
         };
       }
@@ -86,7 +89,7 @@ export function registerNoteReadTools(server: McpServer): void {
         content: [{
           type: 'text' as const,
           text: JSON.stringify({
-            notes: rows.slice(0, limit).map((n) => withFolderPath(n, paths)),
+            notes: rows.slice(0, limit).map((n) => withNoteDetails(n, paths)),
             ...morePage(rows.length > limit, limit, offset),
           }),
         }],
@@ -99,7 +102,7 @@ export function registerNoteReadTools(server: McpServer): void {
     'get_note',
     {
       description:
-    'Read one note, by id or title.\n\n' +
+    'Read one note, by id or title.' + NOTE_URL_DESCRIPTION + '\n\n' +
     // Both limits stay, and stay apart: a `+` between two interpolated
     // template literals drops the left one's trailing text in the Next build,
     // which once shipped "default 200004000 chars" to every agent.
@@ -107,7 +110,7 @@ export function registerNoteReadTools(server: McpServer): void {
     '`content_truncated` and pass `next_offset` back as `offset` for the rest. A windowed reply ' +
     'carries `headings` — the H1–H3 outline with character offsets — so name one in `section` to ' +
     'get that heading and its body alone instead of paging through the note.\n' +
-    '- `resolve_links:true` also returns the notes this one links to, id/title only unless you add ' +
+    '- `resolve_links:true` also returns summaries of the notes this one links to unless you add ' +
     `include_content:true, whose text is capped at ${LINKED_NOTE_CONTENT_LIMIT} chars — call get_note on ` +
     'an id for the whole of one. Targets that match no note are listed as unresolved.\n' +
     '- Pass the `updated_at` you read back as `expected_updated_at` when you write. ' +
@@ -126,7 +129,7 @@ export function registerNoteReadTools(server: McpServer): void {
       resolve_links:   z.boolean().default(false)
         .describe('Also resolve [[wikilinks]] inside the note one level deep'),
       include_content: z.boolean().default(false)
-        .describe('With resolve_links: include full text of linked notes, not just id/title/folder_path'),
+        .describe('With resolve_links: include the text of each linked note alongside its summary'),
       }, ID_OR_TITLE),
     },
     async ({ id, title, section, offset, limit, resolve_links, include_content }) => {
@@ -172,8 +175,8 @@ export function registerNoteReadTools(server: McpServer): void {
             if (!linked) { missing.push(target); return; }
             resolved.push(
               include_content
-                ? withFolderPath(windowContent(linked, 0, LINKED_NOTE_CONTENT_LIMIT), paths)
-                : withFolderPath(
+                ? withNoteDetails(windowContent(linked, 0, LINKED_NOTE_CONTENT_LIMIT), paths)
+                : withNoteDetails(
                     { id: linked.id, title: linked.title, folder_id: linked.folder_id, content_total_length: linked.content.length },
                     paths
                   )
@@ -201,7 +204,7 @@ export function registerNoteReadTools(server: McpServer): void {
           .filter(h => h.offset >= range.start && h.offset < range.end)
           .map(h => ({ ...h, offset: h.offset - range.start }));
       }
-      const windowed = withFolderPath(windowContent(body, offset, limit), paths);
+      const windowed = withNoteDetails(windowContent(body, offset, limit), paths);
       // The outline earns its place only where the text cannot serve as one.
       // On a whole note every `## Heading` line is already in `content`,
       // verbatim and in order, so shipping the parsed outline alongside pays
