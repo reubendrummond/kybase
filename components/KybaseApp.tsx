@@ -11,6 +11,7 @@ import RightPanel, { type HistoryPick, type RightPanelMode } from './RightPanel'
 import { useNotes } from '@/lib/useNotes';
 import { useBacklinks, useGraphLinks, useNoteSearch } from '@/lib/useNoteQueries';
 import { apiFetch } from '@/lib/api-client';
+import { NOTE_QUERY_PARAM } from '@/lib/note-url';
 
 const FOCUS_KEY = 'kybase_focus_folder';
 
@@ -131,6 +132,19 @@ export default function KybaseApp({ initialNoteId }: { initialNoteId?: string })
     pdfImporting, importPdfFile,
   } = useNotes({ onNoteOpened, onMoveDone, onRenameDone, onTagInputConsumed, restoreFocus }, initialNoteId);
   const [overwriting, setOverwriting] = useState(false);
+
+  const previousNoteId = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = previousNoteId.current;
+    previousNoteId.current = activeNoteId;
+    // Leave an unresolved deep link visible until the user opens another note.
+    if (!activeNoteId && !previous) return;
+
+    const url = new URL(window.location.href);
+    if (activeNoteId) url.searchParams.set(NOTE_QUERY_PARAM, activeNoteId);
+    else url.searchParams.delete(NOTE_QUERY_PARAM);
+    if (url.href !== window.location.href) window.history.replaceState(null, '', url);
+  }, [activeNoteId]);
 
   // Scroll sidebar to active note after folders have expanded
   useEffect(() => {
